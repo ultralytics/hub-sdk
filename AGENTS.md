@@ -1,8 +1,6 @@
 # AGENTS.md
 
-This file provides guidance to AI coding agents (Claude Code, etc.) when working with code in this repository. CLAUDE.md is a symlink to this file.
-
-HUB-SDK (`hub-sdk` on PyPI, AGPL-3.0) is the historical Python REST client for Ultralytics HUB, which was deprecated and shut down on July 31, 2026. The source is retained for reference only — HUB APIs and API keys no longer work, and current automation belongs in the [Platform REST API](https://docs.ultralytics.com/platform/api).
+`hub_sdk` is the retired client for Ultralytics HUB, which shut down on July 31, 2026; the source stays only as a historical reference.
 
 ## Core Principles (CRITICAL)
 
@@ -31,31 +29,24 @@ After opening a PR:
 ## Commands
 
 ```bash
-# Editable install with docs + build tooling
-uv pip install -e ".[dev]"
-
-# Build and strict-check the docs as CI does
-mkdocs build --strict
+uv pip install -e ".[dev]" # dev = mkdocs, mkdocs-material, mkdocs-ultralytics-plugin
+mkdocs build --strict      # the only CI check (ci.yml, Python 3.13, ubuntu-latest)
 ```
 
-- CI (`ci.yml`) builds documentation with `mkdocs build --strict` on Python 3.13 / ubuntu-latest for pushes, pull requests, and manual dispatches. It does not run on a schedule or call HUB services.
-- Historical tests target the shut-down HUB API and are not runnable. Do not restore live HUB/Firebase CI or add offline stubs to simulate the retired service.
+There are no runnable tests: `tests/` targets the shut-down HUB API. Don't run, re-enable or stub them, and don't restore HUB/Firebase CI. `links.yml` (lychee) runs only on manual dispatch.
 
-## Architecture
+## Where to look
 
-`hub_sdk` is the historical REST client for Ultralytics HUB, which was deprecated and shut down on July 31, 2026. The managed HUB-to-Platform migration was completed during Q2 2026 before shutdown; HUB APIs, services, and API keys no longer work, and this package is not compatible with the Platform API. The source remains for historical reference only; do not add HUB features, present these clients as usable integrations, or describe the completed migration as ongoing. Current automation belongs in the [Platform REST API](https://docs.ultralytics.com/platform/api).
-
-Historically, `HUBClient` (`hub_sdk/hub_client.py`) was the single entry point: it extended `Auth`, logged in via API key or email/password, and its `.model()`, `.dataset()`, `.project()`, `.user()`, and `*_list()` methods returned per-resource objects. The `@require_authentication` decorator on `HUBClient` gated every resource accessor except `.model()` (and `.login()`, which necessarily runs before authentication); the `*_list()` methods additionally accepted `public=True` to fetch public listings without auth.
-
-- `hub_sdk/base/` — shared plumbing: `api_client.py` (`APIClient` wraps `requests` + `APIClientError`), `crud_client.py` (`CRUDClient` adds create/read/update/delete/list on top), `paginated_list.py` (`PaginatedList`), `auth.py` (`Auth`), and `server_clients.py` (`ModelUpload`/`ProjectUpload`/`DatasetUpload` for uploads, exports, predictions, heartbeats).
-- `hub_sdk/modules/` — one resource class per file (`models.py`, `datasets.py`, `projects.py`, `users.py`, `teams.py`), each subclassing `CRUDClient`; most (all but `users.py`) also ship a paginated `*List` companion subclassing `PaginatedList`. Adding a resource means a module here plus, if it uploads, a client in `server_clients.py`. `Teams`/`TeamList` exist, but the `HUBClient.team()`/`team_list()` entry points are stubbed (`raise NotImplementedError("Coming Soon")`).
-- `hub_sdk/helpers/` — `error_handler.py` (maps HTTP status codes to messages), `logger.py`, `exceptions.py`, `utils.py`.
-- `hub_sdk/config.py` — all runtime config from env vars: API/web roots, Firebase auth, and `HUB_EXCEPTIONS` (default `true`, set via `ULTRALYTICS_HUB_EXCEPTIONS`). The `CRUDClient` methods catch every exception and return `None` after logging, so a resource call returning `None` signals a logged failure, not empty data — check the logs.
-- The rendered documentation is a single shutdown/Platform redirect page. Historical API source remains in `hub_sdk/` but must not be exposed as an active-use guide.
+- `hub_sdk/hub_client.py`: `HUBClient`, the historical entry point; `hub_sdk/base/` holds the shared request/CRUD/pagination/upload plumbing, `hub_sdk/modules/` one class per HUB resource, `hub_sdk/config.py` the env-var config.
+- `README.md` / `README.zh-CN.md` / `docs/index.md` (the only docs page): shutdown notice pointing to Ultralytics Platform; keep the three consistent.
 
 ## Conventions
 
-- Every Python file starts with `# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license` — Ultralytics Actions adds headers automatically; don't add or revert them manually.
-- Google-style docstrings with types in parentheses (`arg1 (int): ...`). Formatting is applied in CI by Ultralytics Actions (`format.yml`: Ruff, docformatter, prettier for YAML/JSON/Markdown, codespell); its output can differ from local, so expect bot commits on PR branches.
-- `tests/functional/` contains retired HUB integration tests; there are no offline unit tests. Do not run or re-enable them against the shut-down service.
-- HUB-SDK has no release workflow. Do not add publishing automation or bump the package for this historical source.
+- HUB is gone, the migration to Platform is finished, and this SDK cannot talk to the Platform API. Don't add HUB features, present the SDK as usable, or describe the migration as ongoing; point current automation at the [Platform REST API](https://docs.ultralytics.com/platform/api).
+- No release workflow: don't add publishing automation or bump `__version__` in `hub_sdk/__init__.py`.
+- License headers are added by the Ultralytics Actions bot; don't add, revert or flag them.
+
+## Pitfalls
+
+- `mkdocs.yml`'s `site_url` points to a GitHub Pages site that was never deployed (lychee reports 404), but `mkdocs-ultralytics-plugin` needs a `site_url` to build, so keep it.
+- Building the docs locally writes an untracked `docs/mkdocs_github_authors.yaml` author cache; don't commit it.
