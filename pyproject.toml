@@ -17,7 +17,7 @@
 # For current Platform documentation and API instructions, visit: https://docs.ultralytics.com/platform
 
 [build-system]
-requires = ["setuptools>=70.0.0", "wheel"]
+requires = ["setuptools>=70.1.0"]
 build-backend = "setuptools.build_meta"
 
 # Project settings -----------------------------------------------------------------------------------------------------
